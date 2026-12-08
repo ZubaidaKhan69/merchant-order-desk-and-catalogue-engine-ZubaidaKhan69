@@ -283,4 +283,44 @@ class DefaultRoutingEngineTest {
 
         assertFalse(decision.getAppliedRules().contains("FallbackRule"));
     }
+
+    @Test
+    void shouldFallBackToProviderAWhenPreferredProviderDoesNotSupportBank() {
+        RoutingConfig config = new RoutingConfig();
+        config.setProviderABanks(Set.of("FNB"));
+        config.setProviderBBanks(Set.of("CAPITEC"));
+
+        List<RoutingRule> rules = List.of(
+                new BankSupportRule(1, config),
+                new AmountRoutingRule(2, config),
+                new FallbackRule(3)
+        );
+
+        List<PaymentProvider> providers = List.of(
+                new ProviderA(true), // Available
+                new ProviderB(true)   // Available
+        );
+
+        DefaultRoutingEngine engine = new DefaultRoutingEngine(rules, providers, config);
+
+        Transaction transaction = new Transaction(
+                new BigDecimal("10000.00"),
+                "FNB",
+                Instant.now()
+        );
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertNotNull(
+                decision.getSelectedProvider()
+        );
+
+        assertEquals("ProviderA", decision.getSelectedProvider().getProviderName());
+
+        assertTrue(decision.isFallbackUsed());
+
+        assertTrue(
+                decision.getAppliedRules().contains("FallbackRule")
+        );
+    }
 }
